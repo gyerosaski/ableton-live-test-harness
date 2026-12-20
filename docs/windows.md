@@ -52,10 +52,10 @@ LivePilot in another slot): AbletonOSC uses UDP `11000`/`11001` on loopback only
    node harness/cli.js max-log
    ```
 
-5. Add a `builds` folder to Places (Live quit):
+5. Add the project/device folder that holds the builds to Places (Live quit):
 
    ```powershell
-   node harness/add-place.js D:\repozytoria\m4l-devices\devices\CueSampler\builds
+   node harness/add-place.js D:\repozytoria\m4l-devices\devices\CueSampler
    ```
 
    (On Windows the folder is added to `Library.cfg` in the newest preferences folder.)
