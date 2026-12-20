@@ -26,6 +26,12 @@ the LOM's names and object hierarchy.
 
 ## Installation
 
+> **Windows fork:** this fork (`gyerosaski/ableton-live-test-harness`) adds a Windows port of
+> the cross-platform core: AbletonOSC installation, OSC client, device checks (MIDI), audio
+> recording, `Log.txt` reading, `add-place` and diagnostics. GUI automation, save/reopen,
+> relaunch and Swift/CoreMIDI helpers remain macOS-only. Setup, supported commands and
+> limitations: [docs/windows.md](docs/windows.md).
+
 This repo needs macOS and Ableton Live 12 (it is used with Live 12.4). It also needs Node 18 or
 later (no packages to install) and, for the plug-in, device-ui, video, and MIDI helpers, `swiftc` from Xcode
 or its Command Line Tools. Checks of Max for Live devices, including the example below, need

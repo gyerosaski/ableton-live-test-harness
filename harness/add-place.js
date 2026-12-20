@@ -15,10 +15,10 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { installedLives, readApp, chooseLive } = require("./relaunch.js");
-const { livePids } = require("./macos.js");
+const platform = require("./platform.js");
 const { preferencesFolder } = require("./settings.js");
 const { escapeXml } = require("./tools.js");
+const { livePids } = platform;
 
 const unescapeXml = (text) => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&amp;/g, "&");
 
@@ -96,11 +96,19 @@ const removePlaceToFile = (file, folder) => editPlacesFile(file, folder, removeP
 async function main(argv) {
   const { folder: given, suite, app: chosen, remove } = parseArgs(argv);
   // Live is quit here (checked below), so no running Live is asked for.
-  const app = chooseLive({ app: chosen, suite }, { local: readApp(), running: null, installed: installedLives() });
+  let app;
+  if (platform.isWindows) {
+    const lives = platform.installedLives();
+    app = chosen || lives[0] || null;
+    if (!app) throw new Error("No Ableton Live installation found under ProgramData\\Ableton (or pass --app <path to Ableton Live ...exe>)");
+  } else {
+    const { installedLives, readApp, chooseLive } = require("./relaunch.js");
+    app = chooseLive({ app: chosen, suite }, { local: readApp(), running: null, installed: installedLives() });
+  }
   if (!fs.existsSync(app)) throw new Error(`${app} isn't installed: name the Live with --app <path>`);
   const folder = path.resolve(given);
   if (!remove && !fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${folder} isn't a folder`);
-  if ((await livePids()).length) throw new Error("Live is running, and Library.cfg can be edited only while it is quit: run harness/quit.js first");
+  if ((await livePids()).length) throw new Error("Live is running, and Library.cfg can be edited only while it is quit: quit Live first (the macOS helper is harness/quit.js)");
   const file = path.join(await preferencesFolder(app), "Library.cfg");
   if (!fs.existsSync(file)) throw new Error(`No ${file}: start this Live once first`);
   if (remove) console.log(removePlaceToFile(file, folder) ? `ok   removed ${folder} from Places in ${file}` : `ok   ${folder} isn't in Places`);

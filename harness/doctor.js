@@ -11,9 +11,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { connect } = require("./live.js");
-const { liveApp, livePids, liveStartTime, inHarnessTemp } = require("./macos.js");
+const platform = require("./platform.js");
+const { liveApp, livePids, liveStartTime, inHarnessTemp, installedLives } = platform;
 const { liveVersion, recordBitDepth, describeDepth, sampleRate } = require("./settings.js");
-const { installedLives } = require("./relaunch.js");
 
 const LOCAL = path.join(__dirname, "local.json");
 
@@ -59,7 +59,9 @@ async function main() {
   const pids = await livePids();
   if (pids.length === 0) {
     const relaunch = path.join(__dirname, "relaunch.js").replace(os.homedir(), "~");
-    line(false, `Live is not running: start it with node ${relaunch} (--suite or --app <path> for another Live)`);
+    line(false, platform.isWindows
+      ? "Live is not running: start Ableton Live, then run doctor again"
+      : `Live is not running: start it with node ${relaunch} (--suite or --app <path> for another Live)`);
     return 1;
   }
   if (pids.length > 1) {
@@ -86,7 +88,9 @@ async function main() {
   });
   const version = app ? await liveVersion(app).catch(() => null) : null;
   line(Boolean(app), app ? `Live running: ${app} ${version || ""}`.trim()
-    : `Live is running, but System Events can't name its app: ${appError} (see "What Live needs" in harness/README.md)`);
+    : platform.isWindows
+      ? `Live is running, but its executable path couldn't be read: ${appError}`
+      : `Live is running, but System Events can't name its app: ${appError} (see "What Live needs" in harness/README.md)`);
   // Checks that need a bit depth refuse to record at another; this only reports it.
   try {
     const depth = await recordBitDepth();

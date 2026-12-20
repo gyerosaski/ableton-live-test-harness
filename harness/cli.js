@@ -51,10 +51,15 @@
 const { connect } = require("./live.js");
 const { float } = require("./osc.js");
 const { maxMessages } = require("./log.js");
-const { captureWindow, liveWindows, openPluginWindow } = require("./device-ui.js");
-const { saveCapture } = require("./captures.js");
-const { parseVideoArgs, runVideoCommand, parseFrameArgs, videoFrame } = require("./video.js");
-const { openMidiPort } = require("./midi.js");
+
+const WINDOWS_UNSUPPORTED = new Set(["windows", "capture", "plugin-window", "video", "video-frame", "midi-port"]);
+const isWindows = process.platform === "win32";
+
+// macOS-only helpers (Swift / Accessibility / ScreenCaptureKit / CoreMIDI) are loaded lazily
+// so the OSC client, queries, notes and max-log work on Windows too.
+function deviceUi() { return require("./device-ui.js"); }
+function video() { return require("./video.js"); }
+function midi() { return require("./midi.js"); }
 
 function parseArg(text) {
   if (text === "true") return true;
@@ -71,7 +76,11 @@ const USAGE = "usage: cli.js ping | reload | query <address> [args] | send <addr
 
 async function run(argv) {
   const [command, ...rest] = argv;
+  if (isWindows && WINDOWS_UNSUPPORTED.has(command)) {
+    throw new Error(`${command} is not supported on Windows (macOS-only helper in the upstream harness; see docs/windows.md)`);
+  }
   if (command === "video") {
+    const { parseVideoArgs, runVideoCommand } = video();
     const result = await runVideoCommand(parseVideoArgs(rest));
     if (result.status) process.exitCode = result.status;
     return result;
@@ -80,7 +89,7 @@ async function run(argv) {
     const at = rest.indexOf("--seconds");
     const seconds = at === -1 ? Infinity : Number(rest[at + 1]);
     if (rest.length !== (at === -1 ? 0 : 2) || !(seconds > 0)) throw new Error(USAGE);
-    const port = await openMidiPort();
+    const port = await midi().openMidiPort();
     console.error(`MIDI port ${port.name} is open${seconds === Infinity ? " until Ctrl-C" : ` for ${seconds} s`}`);
     let timer;
     await new Promise((resolve) => {
@@ -94,6 +103,7 @@ async function run(argv) {
     return { port: port.name, closed: true };
   }
   if (command === "video-frame") {
+    const { parseFrameArgs, videoFrame } = video();
     const { file, at, png } = parseFrameArgs(rest);
     return videoFrame(file, at, png);
   }
@@ -104,14 +114,15 @@ async function run(argv) {
     if (since !== undefined && Number.isNaN(new Date(since).getTime())) throw new Error(`Not a time: ${args[0]}`);
     return maxMessages({ since });
   }
-  if (command === "windows") return liveWindows();
+  if (command === "windows") return deviceUi().liveWindows();
   if (command === "capture") {
     const at = rest.indexOf("--window");
     const id = at === -1 ? undefined : Number(rest[at + 1]);
     const files = rest.filter((a, i) => !a.startsWith("--") && (at === -1 || i !== at + 1));
     if (files.length > 1 || (at !== -1 && !Number.isInteger(id))) throw new Error(USAGE);
+    const { saveCapture } = require("./captures.js");
     const saved = await saveCapture(files[0], { name: id === undefined ? "live-window" : `live-window-${id}`, ext: ".png" },
-      (to) => captureWindow(to, { window: id }));
+      (to) => deviceUi().captureWindow(to, { window: id }));
     return { file: saved.file, window: saved.value };
   }
   const live = await connect();
@@ -130,7 +141,8 @@ async function run(argv) {
       case "plugin-window": {
         const [track, device] = args.slice(0, 2).map(Number);
         if (!Number.isInteger(track) || !Number.isInteger(device) || args.length > 3) throw new Error(USAGE);
-        const window = await openPluginWindow(live, { track, device });
+        const { saveCapture } = require("./captures.js");
+        const window = await deviceUi().openPluginWindow(live, { track, device });
         const saved = await saveCapture(args[2], { name: "plugin-window", ext: ".png" }, (to) => window.capture(to));
         return { file: saved.file, window: window.title, editor: saved.value };
       }

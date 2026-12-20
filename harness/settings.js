@@ -26,16 +26,21 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { liveApp } = require("./macos.js");
+const platform = require("./platform.js");
 const { run } = require("./tools.js");
 
-// The version of the Live app at `app`, as its Info.plist gives it. A Beta's carries its
-// build: "12.4.25b1 (2026-10-28_e04f372900)".
+// Windows (win32.js): preferences live in %APPDATA%\Ableton\Live <version>\Preferences and
+// the version comes from that folder; macOS uses the app's Info.plist.
 async function liveVersion(app) {
+  if (platform.isWindows) return require("./win32.js").liveVersion(app);
+  // The version of the Live app at `app`, as its Info.plist gives it. A Beta's carries its
+  // build: "12.4.25b1 (2026-10-28_e04f372900)".
   return (await run("defaults", ["read", `${app}/Contents/Info`, "CFBundleShortVersionString"])).trim();
 }
 
 async function preferencesFolder(app) {
+  if (platform.isWindows) return require("./win32.js").preferencesFolder(app);
+  const { liveApp } = require("./macos.js");
   app = app || (await liveApp());
   // The folder is named for the version alone, without a Beta's build.
   const version = (await liveVersion(app)).split(" ")[0];

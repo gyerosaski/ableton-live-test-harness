@@ -22,10 +22,12 @@ const LOCAL = path.join(__dirname, "local.json");
 let started = false;
 
 function checkLocation(script) {
-  const marker = `${path.sep}tests${path.sep}live${path.sep}`;
-  const at = script.lastIndexOf(marker);
+  // Normalise separators: Windows paths use "\" but logs and tests use "/".
+  const normalized = String(script).replace(/\\/g, "/");
+  const marker = "/tests/live/";
+  const at = normalized.lastIndexOf(marker);
   if (at < 0) return null;
-  return { repo: script.slice(0, at), name: script.slice(at + marker.length) };
+  return { repo: normalized.slice(0, at) || "/", name: normalized.slice(at + marker.length) };
 }
 
 function git(repo, ...args) {
@@ -91,7 +93,7 @@ function startRunLog() {
     const folder = path.join(repo, LOGS);
     fs.mkdirSync(folder, { recursive: true });
     const stamp = logStamp(now).replace(/[:.]/g, "-");
-    const label = name.replace(/\.js$/, "").split(path.sep).join("-");
+    const label = name.replace(/\.js$/, "").split(/[\\/]/).join("-");
     const fd = fs.openSync(path.join(folder, `${stamp}-${label}.txt`), "a");
     const append = (data) => {
       try {
