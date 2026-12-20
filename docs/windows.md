@@ -62,6 +62,16 @@ LivePilot in another slot): AbletonOSC uses UDP `11000`/`11001` on loopback only
 
 ## Notes
 
+- Verified with CueSampler in-Live checks (Live 12.4.17):
+  - loading an instrument device auto-arms its MIDI track; disarm it before
+    `recordArrangement` (which refuses armed tracks outside `tracks`);
+  - Live keeps a recorded take's WAV locked (`EBUSY` on read, even after
+    `deleteArrangementClips`) until the recording track is deleted; read takes after
+    removing tracks, or expect `recordedSamples`/`readWav` to fail on Windows;
+  - `device.parameters` names over OSC are the long names (`Cue Mode`, ...), not short names.
+- `plugsync~`'s 6th outlet was measured to send BPM directly on Live 12.4.17 Windows (the Max
+  reference says samples per beat); and `throttle` is unavailable in Live's Max runtime
+  (`speedlim` works).
 - `preferencesFolder()` on Windows is `%APPDATA%\Ableton\Live <version>\Preferences`; the
   active version is the one whose `Log.txt` was written most recently.
 - `livePids()`/`liveApp()` use `powershell.exe` (`Get-Process`), so no extra tools are needed.
